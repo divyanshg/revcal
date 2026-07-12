@@ -1,0 +1,32 @@
+{
+  "name": "revcal",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "myssh vault run -- tsx watch server.js",
+    "start": "myssh vault run -- tsx server.js",
+    "sync": "myssh vault run -- node src/jobs/sync-stripe.js",
+    "test": "myssh vault run -- vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.14.0",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.110.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.1.1",
+    "@types/pg": "^8.20.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "joi": "^18.2.3",
+    "pg": "^8.22.0",
+    "stripe": "^22.3.1",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}
