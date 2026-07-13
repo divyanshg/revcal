@@ -84,79 +84,243 @@ assert(summary.total_cents === sum(breakdown[].total_cents))
 
 ## 🚀 Live Deployment
 
-**Deployed on Render:** [Your Render URL here]
+**Deployed on Render:** https://revcal.onrender.com
 
 ### Try it:
 ```bash
 # Health check
-curl https://your-app.onrender.com/health
+curl https://revcal.onrender.com/health
 
 # Get revenue summary
-curl "https://your-app.onrender.com/revenue/summary?from=2026-01-01&to=2026-01-31"
+curl "https://revcal.onrender.com/revenue/summary?from=2026-01-01&to=2026-01-31"
 
 # Get daily breakdown
-curl "https://your-app.onrender.com/revenue/breakdown?from=2026-01-01&to=2026-01-31"
+curl "https://revcal.onrender.com/revenue/breakdown?from=2026-01-01&to=2026-01-31"
 
 # Trigger Stripe sync
-curl -X POST https://your-app.onrender.com/sync/stripe
+curl -X POST https://revcal.onrender.com/sync/stripe
 ```
 
 ## 💻 Run Locally
 
 ### Prerequisites
 - Node.js 20+
-- pnpm
+- pnpm (or npm)
 - Supabase account (free tier)
 - Stripe test account
 
-### Setup
+### Setup Instructions
 
-1. **Clone the repo**
+#### 1. Clone the Repository
 ```bash
 git clone [your-repo-url]
 cd revcal
 ```
 
-2. **Install dependencies**
+#### 2. Install Dependencies
 ```bash
 pnpm install
+# Or if using npm:
+npm install
 ```
 
-3. **Set up Supabase database**
+#### 3. Set Up Supabase Database
 
-Run the SQL in `migrate-database.sql` in your Supabase SQL Editor:
-```sql
--- Creates transactions table with allow-list constraint
--- Creates collected_transactions view
-```
+**a) Create a Supabase Project:**
+- Go to https://supabase.com
+- Click "New Project"
+- Choose organization and give it a name
+- Set a database password (save this!)
+- Wait for project to provision (~2 minutes)
 
-4. **Configure environment variables**
+**b) Get Your Database Connection Strings:**
+- Go to Project Settings → Database
+- Find "Connection string" section
+- Copy both:
+  - **Connection string** (for `DATABASE_URL`)
+  - **Direct connection** (for `DIRECT_URL`)
+- Replace `[YOUR-PASSWORD]` with your database password
 
-Create `.env`:
+**c) Get Your Supabase API Keys:**
+- Go to Project Settings → API
+- Copy:
+  - **Project URL** (for `SUPABASE_URL`)
+  - **service_role key** (for `SUPABASE_KEY`) - This is the "secret" key, NOT the anon key
+
+**d) Run Database Migration:**
+- Go to your Supabase SQL Editor
+- Open `migrate-database.sql` from this repo
+- Copy all the SQL and paste into the editor
+- Click "Run" (or press Cmd/Ctrl + Enter)
+- You should see: "Success. No rows returned"
+
+This creates:
+- `transactions` table with CHECK constraint
+- `collected_transactions` view
+
+#### 4. Set Up Stripe Test Account
+
+**a) Create Stripe Account:**
+- Go to https://stripe.com
+- Sign up for a free account
+- Switch to "Test Mode" (toggle in top right)
+
+**b) Get Your API Keys:**
+- Go to Developers → API Keys
+- Copy:
+  - **Publishable key** (starts with `pk_test_`)
+  - **Secret key** (starts with `sk_test_`, click "Reveal" first)
+
+#### 5. Configure Environment Variables
+
+Create a `.env` file in the project root:
+
 ```bash
-DATABASE_URL=postgresql://...
-DIRECT_URL=postgresql://...
+# Supabase Database
+DATABASE_URL=postgresql://postgres.xxx:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:6543/postgres
+DIRECT_URL=postgresql://postgres.xxx:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+
+# Supabase API
 SUPABASE_URL=https://xxx.supabase.co
-SUPABASE_KEY=your_service_role_key
+SUPABASE_KEY=your_service_role_key_here
 
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_PUBLISHABLE_KEY=pk_test_...
+# Stripe API (Test Mode)
+STRIPE_SECRET_KEY=sk_test_51...
+STRIPE_PUBLISHABLE_KEY=pk_test_51...
 ```
 
-5. **Sync initial data from Stripe**
+**Important:** 
+- Use the **service_role** key (not anon key) for `SUPABASE_KEY`
+- Use **test mode** keys from Stripe (they start with `sk_test_` and `pk_test_`)
+- Never commit the `.env` file to git (already in `.gitignore`)
+
+#### 6. Sync Initial Data from Stripe
+
+Before starting the server, sync some test data from Stripe:
+
 ```bash
+# Sync transactions from last 30 days (default)
 pnpm sync
-# Or: node main.js 2026-01-01 2026-01-31
+
+# Or sync specific date range
+node main.js 2026-01-01 2026-01-31
 ```
 
-6. **Start the server**
+**Note:** If you don't have any test transactions in Stripe yet:
+- Go to Stripe Dashboard → Payments
+- Click "Create a payment" (in test mode)
+- Or use Stripe's test card: `4242 4242 4242 4242`
+
+#### 7. Start the Development Server
+
 ```bash
 pnpm dev
+# Server will start on http://localhost:3000
 ```
 
-7. **Run tests**
+You should see:
+```
+🚀 Revenue API server running on port 3000
+📊 Revenue endpoints: /revenue/summary, /revenue/breakdown
+🔄 Sync endpoint: POST /sync/stripe
+💚 Health check: GET /health
+```
+
+#### 8. Test the API
+
+Open a new terminal and test the endpoints:
+
 ```bash
+# Health check
+curl http://localhost:3000/health
+
+# Get revenue summary
+curl "http://localhost:3000/revenue/summary?from=2026-01-01&to=2026-01-31"
+
+# Get daily breakdown
+curl "http://localhost:3000/revenue/breakdown?from=2026-01-01&to=2026-01-31"
+```
+
+#### 9. Run Tests
+
+```bash
+# Run all tests (make sure server is running)
 pnpm test
+
+# Watch mode (re-run on file changes)
+pnpm test:watch
+```
+
+The consistency test will:
+1. Insert test data
+2. Call both endpoints
+3. Verify summary total equals sum of breakdown
+4. Fail loudly if they disagree
+
+### 🎯 Quick Start (TL;DR)
+
+If you already have Supabase and Stripe set up:
+
+```bash
+# 1. Install
+pnpm install
+
+# 2. Add .env with your keys
+
+# 3. Run migration SQL in Supabase
+
+# 4. Sync data
+pnpm sync
+
+# 5. Start server
+pnpm dev
+
+# 6. Test
+pnpm test
+```
+
+### 🐛 Troubleshooting
+
+**"Config validation error: SUPABASE_URL is required"**
+- Make sure your `.env` file exists and has all required variables
+- Check for typos in environment variable names
+
+**"Invalid API Key" from Supabase**
+- Make sure you're using the **service_role key** (Secret key), not the anon key
+- Check it's the correct key from Project Settings → API
+
+**"No transactions found"**
+- Run `pnpm sync` to fetch data from Stripe
+- Or create test payments in Stripe Dashboard (test mode)
+
+**Tests fail with "ECONNREFUSED"**
+- Make sure the server is running (`pnpm dev` in another terminal)
+- Check the server is on port 3000
+
+**Database connection fails**
+- Verify your `DATABASE_URL` has the correct password
+- Check your Supabase project isn't paused (free tier pauses after inactivity)
+
+### 📦 Available Scripts
+
+```bash
+# Development server (with hot reload)
+pnpm dev
+
+# Production server
+pnpm start
+
+# Sync Stripe transactions (last 7 days)
+pnpm sync
+
+# Run all tests
+pnpm test
+
+# Run tests in watch mode
+pnpm test:watch
+
+# Manual sync with custom date range
+node main.js 2026-01-01 2026-12-31
 ```
 
 ## 📊 API Endpoints

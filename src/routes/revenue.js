@@ -5,7 +5,6 @@ import { env } from "../../env.js";
 const router = Router();
 const { Pool } = pg;
 
-// Use direct Postgres connection (not Supabase client)
 const pool = new Pool({
   connectionString: env.DATABASE_URL,
 });
