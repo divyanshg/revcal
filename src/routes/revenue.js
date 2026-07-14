@@ -1,28 +1,19 @@
 import { Router } from "express";
-import pg from "pg";
-import { env } from "../../env.js";
+import { getRevenueSummary, getRevenueBreakdown } from "../queries/revenue.js";
 
 const router = Router();
-const { Pool } = pg;
 
-const pool = new Pool({
-  connectionString: env.DATABASE_URL,
-});
-
-// Validate date format (YYYY-MM-DD)
 function isValidDate(dateString) {
   const regex = /^\d{4}-\d{2}-\d{2}$/;
   if (!regex.test(dateString)) return false;
-
   const date = new Date(dateString);
   return date instanceof Date && !isNaN(date.getTime());
 }
 
-// GET /revenue/summary?from=YYYY-MM-DD&to=YYYY-MM-DD
+// GET /revenue/summary?from=YYYY-MM-DD&to=YYYY-MM-DD[&currency=usd]
 router.get("/summary", async (req, res) => {
-  const { from, to } = req.query;
+  const { from, to, currency } = req.query;
 
-  // Validate inputs
   if (
     typeof from !== "string" ||
     typeof to !== "string" ||
@@ -35,30 +26,17 @@ router.get("/summary", async (req, res) => {
   }
 
   try {
-    const result = await pool.query(
-      `
-      SELECT COALESCE(SUM(amount_cents), 0) as total_cents
-      FROM collected_transactions
-      WHERE occurred_at >= $1::date
-        AND occurred_at < ($2::date + interval '1 day')
-    `,
-      [from, to],
-    );
-
-    res.json({
-      total_cents: parseInt(result.rows[0].total_cents),
-    });
+    res.json(await getRevenueSummary(from, to, currency));
   } catch (error) {
     console.error("Error fetching revenue summary:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 });
 
-// GET /revenue/breakdown?from=YYYY-MM-DD&to=YYYY-MM-DD
+// GET /revenue/breakdown?from=YYYY-MM-DD&to=YYYY-MM-DD[&currency=usd]
 router.get("/breakdown", async (req, res) => {
-  const { from, to } = req.query;
+  const { from, to, currency } = req.query;
 
-  // Validate inputs
   if (
     typeof from !== "string" ||
     typeof to !== "string" ||
@@ -71,26 +49,7 @@ router.get("/breakdown", async (req, res) => {
   }
 
   try {
-    const result = await pool.query(
-      `
-      SELECT
-        occurred_at::date as date,
-        COALESCE(SUM(amount_cents), 0) as total_cents
-      FROM collected_transactions
-      WHERE occurred_at >= $1::date
-        AND occurred_at < ($2::date + interval '1 day')
-      GROUP BY occurred_at::date
-      ORDER BY date ASC
-    `,
-      [from, to],
-    );
-
-    res.json({
-      breakdown: result.rows.map((row) => ({
-        date: row.date.toISOString().split("T")[0],
-        total_cents: parseInt(row.total_cents),
-      })),
-    });
+    res.json(await getRevenueBreakdown(from, to, currency));
   } catch (error) {
     console.error("Error fetching revenue breakdown:", error);
     res.status(500).json({ error: "Internal server error" });

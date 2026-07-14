@@ -1,22 +1,17 @@
 import express from "express";
 import revenueRouter from "./src/routes/revenue.js";
 import syncRouter from "./src/routes/sync.js";
-import pg from "pg";
-import { env } from "./env.js";
+import pool from "./src/config/db.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-// Health check endpoint
+// Health check — reuses the shared pool, no open/close per request
 app.get("/health", async (req, res) => {
   try {
-    // Check database connection
-    const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
     await pool.query("SELECT 1");
-    await pool.end();
-
     res.json({
       status: "healthy",
       timestamp: new Date().toISOString(),
